@@ -1,0 +1,6 @@
+build
+.gradle
+dados
+.git
+.idea
+*.iml

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build da imagem (roda os testes no build)
+        run: docker build -t tarefas-kotlin:test .
+
+      - name: Smoke test via CLI no container
+        run: |
+          docker run --rm --entrypoint sh tarefas-kotlin:test -c \
+            '/opt/tarefas/bin/tarefas-kotlin ajuda && \
+             /opt/tarefas/bin/tarefas-kotlin adicionar "Estudar Kotlin" ALTA 60 && \
+             /opt/tarefas/bin/tarefas-kotlin adicionar "Ler docs" BAIXA 30 && \
+             /opt/tarefas/bin/tarefas-kotlin listar && \
+             /opt/tarefas/bin/tarefas-kotlin concluir 1 && \
+             /opt/tarefas/bin/tarefas-kotlin resumo && \
+             /opt/tarefas/bin/tarefas-kotlin reabrir 1 && \
+             /opt/tarefas/bin/tarefas-kotlin remover 2 && \
+             /opt/tarefas/bin/tarefas-kotlin listar'
+
+      - name: Cleanup
+        if: always()
+        run: docker rmi tarefas-kotlin:test || true

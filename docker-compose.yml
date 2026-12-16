@@ -1,0 +1,13 @@
+services:
+  kotlin-gradle-m1000:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DADOS_CAMINHO: /dados/tarefas.txt
+    volumes:
+      - dados-kotlin:/dados
+    command: ["ajuda"]
+
+volumes:
+  dados-kotlin:
