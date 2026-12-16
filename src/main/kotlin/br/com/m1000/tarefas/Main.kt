@@ -17,11 +17,23 @@ fun main(args: Array<String>) {
                 println("Adicionada: ${formatar(tarefa)}")
             }
             "listar" -> {
-                val tarefas = lista.listar()
+                exigir(args.size <= 2, "Uso: listar [PENDENTE|CONCLUIDA]")
+                val tarefas = if (args.size == 2) lista.listarPorStatus(args[1]) else lista.listar()
                 if (tarefas.isEmpty()) {
                     println("Nenhuma tarefa.")
                 } else {
                     tarefas.forEach { println(formatar(it)) }
+                }
+            }
+            "quadro" -> {
+                exigir(args.size == 1, "Uso: quadro")
+                lista.quadro().forEach { grupo ->
+                    println("${grupo.status} (${grupo.total}):")
+                    if (grupo.tarefas.isEmpty()) {
+                        println("  (vazio)")
+                    } else {
+                        grupo.tarefas.forEach { println("  ${formatar(it)}") }
+                    }
                 }
             }
             "resumo" -> {
@@ -79,7 +91,8 @@ private fun ajuda() {
 
         Comandos:
           adicionar "<titulo>" <BAIXA|MEDIA|ALTA> <minutos>
-          listar
+          listar [PENDENTE|CONCLUIDA]
+          quadro
           resumo
           concluir <id>
           reabrir <id>

@@ -25,6 +25,78 @@ data class ResumoTarefas(
 object Status {
     const val PENDENTE = "PENDENTE"
     const val CONCLUIDA = "CONCLUIDA"
+
+    /** Ordem canônica do quadro: pendentes primeiro, concluídas por último. */
+    val ORDEM: List<String> = listOf(PENDENTE, CONCLUIDA)
+
+    fun normalizar(valor: String): String {
+        val normalizado = valor.trim().uppercase()
+        require(normalizado in ORDEM) { "Status inválido: $valor (use PENDENTE ou CONCLUIDA)" }
+        return normalizado
+    }
+}
+
+data class GrupoStatus(
+    val status: String,
+    val tarefas: List<Tarefa>
+) {
+    val total: Int
+        get() = tarefas.size
+}
+
+private fun pesoPrioridade(prioridade: String): Int =
+    when (prioridade.trim().uppercase()) {
+        "ALTA" -> 3
+        "MEDIA" -> 2
+        "BAIXA" -> 1
+        else -> 0
+    }
+
+private fun statusParaGrupo(status: String): String {
+    val normalizado = status.trim().uppercase()
+    return if (normalizado.isEmpty()) "DESCONHECIDO" else normalizado
+}
+
+/**
+ * Agrupa tarefas por status, sem tocar na persistência (função pura).
+ *
+ * Grupos na ordem canônica de [Status.ORDEM] (PENDENTE, CONCLUIDA), inclusive
+ * vazios, para o quadro mostrar a coluna mesmo sem tarefas. Status fora do
+ * canônico (arquivo antigo/editado manualmente) viram grupos extras ao final,
+ * em ordem alfabética, em vez de serem descartados.
+ *
+ * Ordenação dentro de cada grupo (o projeto não tem campo de prazo):
+ * prioridade ALTA > MEDIA > BAIXA (desconhecida por último), depois
+ * [Tarefa.criadaEm] crescente (mais antigas primeiro), depois id crescente.
+ */
+fun agruparPorStatus(tarefas: List<Tarefa>): List<GrupoStatus> {
+    val conhecidos = Status.ORDEM.toSet()
+    val extras = tarefas
+        .map { statusParaGrupo(it.status) }
+        .filter { it !in conhecidos }
+        .distinct()
+        .sorted()
+    val todosOsStatus = Status.ORDEM + extras
+    return todosOsStatus.map { status ->
+        val tarefasDoStatus = tarefas
+            .filter { statusParaGrupo(it.status) == status }
+            .sortedWith(
+                compareByDescending<Tarefa> { pesoPrioridade(it.prioridade) }
+                    .thenBy { it.criadaEm }
+                    .thenBy { it.id }
+            )
+        GrupoStatus(status = status, tarefas = tarefasDoStatus)
+    }
+}
+
+/**
+ * Filtra por um status canônico (case-insensitive), preservando a ordem
+ * original da lista. Status inválido lança [IllegalArgumentException],
+ * mesmo com a lista vazia.
+ */
+fun filtrarPorStatus(tarefas: List<Tarefa>, status: String): List<Tarefa> {
+    val statusNormalizado = Status.normalizar(status)
+    return tarefas.filter { it.status.trim().uppercase() == statusNormalizado }
 }
 
 /**
@@ -66,6 +138,10 @@ class ListaTarefas(private val caminho: Path) {
     }
 
     fun listar(): List<Tarefa> = itens.toList()
+
+    fun listarPorStatus(status: String): List<Tarefa> = filtrarPorStatus(itens, status)
+
+    fun quadro(): List<GrupoStatus> = agruparPorStatus(itens)
 
     fun concluir(id: Long): Tarefa {
         val indice = indiceDe(id)

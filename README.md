@@ -30,12 +30,39 @@ gradle installDist
 ./build/install/tarefas-kotlin/bin/tarefas-kotlin ajuda
 ```
 
+## Novidades
+
+- **Quadro agrupado por status**: novo comando `quadro` imprime as seções por status, com título, contagem e tarefas (id, título, prioridade e estimativa), incluindo grupos vazios.
+- **Filtro na listagem**: `listar PENDENTE` ou `listar CONCLUIDA` (o status é case-insensitive). Status inválido retorna erro em pt-BR no stderr e exit code `1`, mesmo com a lista vazia. `listar` sem argumento continua listando tudo, na ordem de cadastro (o filtro não reordena).
+- Funções puras testáveis em `Tarefas.kt`: `agruparPorStatus(tarefas)`, `filtrarPorStatus(tarefas, status)`, `Status.normalizar(status)`, `ListaTarefas.listarPorStatus(status)` e `ListaTarefas.quadro()`. A persistência não mudou.
+
+Exemplos:
+
+```bash
+docker run --rm -v dados-kotlin:/dados tarefas-kotlin listar PENDENTE
+docker run --rm -v dados-kotlin:/dados tarefas-kotlin quadro
+# equivalente local, após gradle installDist:
+# ./build/install/tarefas-kotlin/bin/tarefas-kotlin quadro
+```
+
+Saída do `quadro` (grupos sempre exibidos, mesmo vazios):
+
+```
+PENDENTE (1):
+  #1 [PENDENTE] Estudar Kotlin (ALTA, 60 min)
+CONCLUIDA (0):
+  (vazio)
+```
+
+Ordem de ordenação dentro de cada grupo do quadro (o projeto não tem campo de prazo): prioridade `ALTA` > `MEDIA` > `BAIXA` (prioridade desconhecida por último), depois `criadaEm` crescente (mais antigas primeiro), depois `id` crescente. Os grupos seguem a ordem canônica `PENDENTE`, `CONCLUIDA`; status fora do canônico encontrado em arquivo antigo/editado manualmente aparece em grupo extra ao final, em ordem alfabética, sem descartar a tarefa.
+
 ## Comandos
 
 | Comando | Descrição |
 |---|---|
 | `adicionar "<titulo>" <BAIXA\|MEDIA\|ALTA> <minutos>` | Cria tarefa pendente |
-| `listar` | Lista todas as tarefas |
+| `listar [PENDENTE\|CONCLUIDA]` | Lista todas as tarefas ou só as do status informado |
+| `quadro` | Quadro agrupado por status, com contagem e grupos vazios |
 | `resumo` | Totais, concluídas/pendentes e minutos |
 | `concluir <id>` | Marca como concluída (grava `concluidaEm`) |
 | `reabrir <id>` | Volta para pendente |
@@ -58,6 +85,6 @@ id|titulo|prioridade|status|estimativaMinutos|criadaEm|concluidaEm
 
 ## Estrutura
 
-- `src/main/kotlin/br/com/m1000/tarefas/Tarefas.kt` — `Tarefa`, `ResumoTarefas`, regras (`ListaTarefas`) e persistência.
+- `src/main/kotlin/br/com/m1000/tarefas/Tarefas.kt` — `Tarefa`, `ResumoTarefas`, `GrupoStatus`, regras (`ListaTarefas`, `agruparPorStatus`, `filtrarPorStatus`) e persistência.
 - `Main.kt` — CLI (`mainClass` gerada: `br.com.m1000.tarefas.MainKt`).
 - `src/test/kotlin/.../TarefasTest.kt` — testes JUnit 5 das regras e da persistência temporária.
